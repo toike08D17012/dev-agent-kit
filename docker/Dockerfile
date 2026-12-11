@@ -80,4 +80,5 @@ CMD ["bash"]
 
 USER root
 COPY --chmod=755 docker/entrypoint.sh /entrypoint.sh
+COPY --chmod=755 docker/update-user-ids.sh /usr/local/sbin/update-user-ids
 ENTRYPOINT ["/entrypoint.sh"]
