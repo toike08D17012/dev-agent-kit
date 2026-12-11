@@ -13,10 +13,10 @@ A repository for managing shared instructions, Skills, and Agents for Coding Age
 
 | Type | Contents | Source |
 | --- | --- | --- |
-| Shared instructions | Development principles, plan approval, validation scope, and language policies | [agent-source/instructions/AGENTS.md](agent-source/instructions/AGENTS.md) |
+| Shared instructions | Development principles, decision policy, validation scope, and language policies | [agent-source/instructions/AGENTS.md](agent-source/instructions/AGENTS.md) |
 | Language-specific instructions | Editing rules for Python, Markdown, and Shell | [agent-source/instructions/](agent-source/instructions/) |
 | Skills | Procedures for repository research, implementation planning, and quality checks | [agent-source/skills/](agent-source/skills/) |
-| Agents | Specialists for architecture, implementation location, bugs, change impact, and plan review | [agent-source/agents/](agent-source/agents/) |
+| Agents | Independent repository investigation and implementation review | [agent-source/agents/](agent-source/agents/) |
 
 Shared content is maintained in the source files. The CLI adapts output paths and Agent definition formats for each tool. Claude Code-specific instructions are maintained in [agent-source/instructions/CLAUDE.md](agent-source/instructions/CLAUDE.md).
 
@@ -82,15 +82,18 @@ Edits made directly to generated files in a target repository do not update the 
 
 | Skill | Responsibility |
 | --- | --- |
-| `repository-overview` | Create and update a repository map |
-| `targeted-repository-research` | Investigate a specific feature or change impact within the necessary scope |
-| `implementation-plan` | Document an implementation approach and validation plan |
-| `run-ruff-check` / `run-ruff-format` | Verify lint/formatting or apply authorized automatic changes |
-| `run-mypy` / `run-pytest` | Run type checks and tests through dedicated wrappers |
+| `repository-research` | Investigate a focused question with evidence or create and refresh a repository map |
+| `implementation-plan` | Identify grounded change locations, implementation order, and validation |
+| `implementation-review` | Review requirements coverage, regressions, and test adequacy |
+| `verify-changes` | Run repository wrappers for the requested or affected scope |
 
-Use `design-alignment` when the conditions in the shared `AGENTS.md` apply. Validate the scope justified by the change.
+For a typical implementation request, investigate, plan, implement, and verify in the same workflow. Ask for user input when an unresolved decision materially affects scope, compatibility, or another significant constraint.
 
-The `run-*` Skills reference `scripts/pre-commit/` in the target repository. The CLI does not distribute these scripts or the development environment. Provide the scripts or adapt the Skill procedures to the target project's setup.
+When the request is limited to research, planning, or review, return the requested findings or plan. Share plans in the conversation by default and save them when requested or needed for handoff. Start with checks directly related to the change and expand coverage for changes that affect shared APIs, CI, or other broad surfaces.
+
+Use `repository-investigator` for a bounded independent investigation and `code-reviewer` for independent review of a consequential change or plan. Both roles are read-only. The main agent synthesizes findings and applies authorized fixes.
+
+The `verify-changes` skill uses wrappers under `scripts/pre-commit/`. Provide compatible wrappers in the target repository or adapt the skill to the available checks.
 
 ## 4. Develop and validate this repository
 
