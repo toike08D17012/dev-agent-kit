@@ -29,11 +29,6 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Destination repository root. Defaults to the current working directory.",
     )
     parser.add_argument(
-        "--disable-copilot",
-        action="store_true",
-        help="Do not generate GitHub Copilot files.",
-    )
-    parser.add_argument(
         "--disable-codex",
         action="store_true",
         help="Do not generate Codex files.",
@@ -66,7 +61,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     options = DistributionOptions(
         source_dir=args.source_dir,
         target_dir=args.target_dir,
-        enable_copilot=not args.disable_copilot,
         enable_codex=not args.disable_codex,
         enable_claude_code=not args.disable_claude_code,
         force=args.force,

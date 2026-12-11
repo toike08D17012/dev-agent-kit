@@ -7,7 +7,7 @@ description: Coding Agent 向けの共通指示・Skills・Agents を一元管�
 
 日本語 | [English](README_en.md)
 
-Coding Agent 向けの指示・Skills・Agents を一元管理するリポジトリです。GitHub Copilot、Codex、Claude Code で共通の開発方針や作業手順を使えるよう、`agent-source/` にまとめたファイルを CLI で各リポジトリへ配布します。
+Coding Agent 向けの指示・Skills・Agents を一元管理するリポジトリです。Codex と Claude Code で共通の開発方針や作業手順を使えるよう、`agent-source/` にまとめたファイルを CLI で各リポジトリへ配布します。
 
 ## 1. 管理するもの
 
@@ -29,7 +29,7 @@ uv sync
 uv run dev-agent-kit --target-dir /path/to/repository
 ```
 
-既定では GitHub Copilot、Codex、Claude Code のすべてに向けてファイルを生成します。`--target-dir` を省略すると、現在のディレクトリに配布します。
+既定では Codex と Claude Code のすべてに向けてファイルを生成します。`--target-dir` を省略すると、現在のディレクトリに配布します。
 
 ### 出力先
 
@@ -39,18 +39,17 @@ uv run dev-agent-kit --target-dir /path/to/repository
 | --- | --- |
 | 常に生成 | `AGENTS.md`、`.agents/instructions/*.md` |
 | いずれかのツールが有効 | `.agents/skills/`, `.agents/agents/` |
-| GitHub Copilot | `.github/agents/*.agent.md` |
 | Codex | `.codex/agents/*.toml` |
 | Claude Code | `.claude/CLAUDE.md`、`.claude/skills/`、`.claude/agents/*.md` |
 
-`.claude/CLAUDE.md` はルートの `AGENTS.md` を参照します。`.github/copilot-instructions.md` と `.github/skills/` は生成しません。
+`.claude/CLAUDE.md` はルートの `AGENTS.md` を参照します。
 
 ### 配布対象を選ぶ
 
-`--disable-copilot`、`--disable-codex`、`--disable-claude-code` で各ツール向けの出力を無効にできます。たとえば、Codex 向けだけを生成する場合は次のように実行します。
+`--disable-codex`、`--disable-claude-code` で各ツール向けの出力を無効にできます。たとえば、Codex 向けだけを生成する場合は次のように実行します。
 
 ```bash
-uv run dev-agent-kit --target-dir /path/to/repository --disable-copilot --disable-claude-code
+uv run dev-agent-kit --target-dir /path/to/repository --disable-claude-code
 ```
 
 すべてのツールを無効にしても、`AGENTS.md` と `.agents/instructions/*.md` は生成されます。配布元を変更する場合は `--source-dir /path/to/agent-source` を指定します。既定の配布元は `./agent-source` です。
@@ -74,7 +73,7 @@ Claude Code は `.claude/agents` と `.claude/skills` から `.agents/` 配下�
 このリポジトリ自身に反映する場合は、差分を確認したうえで次を実行します。
 
 ```bash
-uv run dev-agent-kit --target-dir . --disable-copilot --force
+uv run dev-agent-kit --target-dir . --force
 ```
 
 配布先で生成ファイルを直接編集した場合、その変更は配布元には反映されません。次回の `--force` による上書き対象になるため、継続して共有したい変更は配布元で管理してください。
@@ -121,6 +120,6 @@ uv run dev-agent-kit --target-dir . --disable-copilot --force
 | `agent-source/` | 指示・Skills・Agents の配布元 |
 | `src/dev_agent_kit/` | 配布 CLI とツール別の出力処理 |
 | `tests/` | 配布処理などのテスト |
-| `.agents/`、`.github/agents/`、`.codex/agents/`、`.claude/` | このリポジトリで使用する配布済みファイル |
+| `.agents/`、`.codex/agents/`、`.claude/` | このリポジトリで使用する配布済みファイル |
 | `scripts/pre-commit/` | 品質チェック用ラッパー |
 | `.devcontainer/`、`docker/` | このリポジトリの開発環境 |

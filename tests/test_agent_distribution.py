@@ -12,7 +12,7 @@ from dev_agent_kit.distribution import DistributionConflictError, DistributionEr
 
 
 def test_default_distribution_creates_all_host_layouts(tmp_path: Path) -> None:
-    """Default distribution writes Copilot, Codex, and Claude Code outputs."""
+    """Default distribution writes Codex and Claude Code outputs."""
     source_dir = _write_agent_source(tmp_path / "agent-source")
     target_dir = tmp_path / "target"
 
@@ -24,9 +24,7 @@ def test_default_distribution_creates_all_host_layouts(tmp_path: Path) -> None:
     assert result.generated_files.count(target_dir / ".agents" / "instructions" / "markdown.md") == 1
     assert result.generated_files.count(target_dir / ".agents" / "instructions" / "shell.md") == 1
     assert result.generated_files.count(target_dir / ".agents" / "skills" / "example-skill" / "SKILL.md") == 1
-    assert not (target_dir / ".github" / "copilot-instructions.md").exists()
-    assert not (target_dir / ".github" / "skills").exists()
-    assert (target_dir / ".github" / "agents" / "example-agent.agent.md").is_file()
+    assert not (target_dir / ".github").exists()
     _assert_shared_instruction_outputs(target_dir)
     assert (target_dir / ".agents" / "skills" / "example-skill" / "SKILL.md").is_file()
     assert (target_dir / ".agents" / "skills" / "example-skill" / "template.md").is_file()
@@ -44,17 +42,9 @@ def test_disable_flags_suppress_exclusive_outputs(tmp_path: Path) -> None:
     """Each disable flag suppresses files exclusive to the corresponding host."""
     source_dir = _write_agent_source(tmp_path / "agent-source")
 
-    no_copilot_dir = tmp_path / "no-copilot"
-    distribute(DistributionOptions(source_dir=source_dir, target_dir=no_copilot_dir, enable_copilot=False))
-    assert not (no_copilot_dir / ".github").exists()
-    _assert_shared_instruction_outputs(no_copilot_dir)
-    assert (no_copilot_dir / ".agents" / "skills" / "example-skill" / "SKILL.md").is_file()
-
     no_codex_dir = tmp_path / "no-codex"
     distribute(DistributionOptions(source_dir=source_dir, target_dir=no_codex_dir, enable_codex=False))
     _assert_shared_instruction_outputs(no_codex_dir)
-    assert not (no_codex_dir / ".github" / "copilot-instructions.md").exists()
-    assert not (no_codex_dir / ".github" / "skills").exists()
     assert (no_codex_dir / ".agents" / "skills" / "example-skill" / "SKILL.md").is_file()
     assert not (no_codex_dir / ".codex").exists()
     assert "@../AGENTS.md" in (no_codex_dir / ".claude" / "CLAUDE.md").read_text(encoding="utf-8")
@@ -65,8 +55,8 @@ def test_disable_flags_suppress_exclusive_outputs(tmp_path: Path) -> None:
     assert not (no_claude_dir / ".claude").exists()
 
 
-def test_copilot_only_output_creates_shared_agents_assets(tmp_path: Path) -> None:
-    """Copilot-only output writes shared AGENTS.md and skills without Codex or Claude files."""
+def test_codex_only_output_creates_shared_agents_assets(tmp_path: Path) -> None:
+    """Codex-only output writes shared AGENTS.md, agents, and skills."""
     source_dir = _write_agent_source(tmp_path / "agent-source")
     target_dir = tmp_path / "target"
 
@@ -74,18 +64,15 @@ def test_copilot_only_output_creates_shared_agents_assets(tmp_path: Path) -> Non
         DistributionOptions(
             source_dir=source_dir,
             target_dir=target_dir,
-            enable_codex=False,
             enable_claude_code=False,
         )
     )
 
     _assert_shared_instruction_outputs(target_dir)
-    assert not (target_dir / ".github" / "copilot-instructions.md").exists()
-    assert not (target_dir / ".github" / "skills").exists()
     assert (target_dir / ".agents" / "skills" / "example-skill" / "SKILL.md").is_file()
     assert (target_dir / ".agents" / "skills" / "example-skill" / "template.md").is_file()
-    assert (target_dir / ".github" / "agents" / "example-agent.agent.md").is_file()
-    assert not (target_dir / ".codex").exists()
+    assert not (target_dir / ".github").exists()
+    assert (target_dir / ".codex" / "agents" / "example-agent.toml").is_file()
     assert not (target_dir / ".claude").exists()
 
 
@@ -94,30 +81,13 @@ def test_cli_writes_to_target_directory(tmp_path: Path) -> None:
     source_dir = _write_agent_source(tmp_path / "agent-source")
     target_dir = tmp_path / "custom-target"
 
-    exit_code = main(["--source-dir", str(source_dir), "--target-dir", str(target_dir), "--disable-copilot"])
+    exit_code = main(["--source-dir", str(source_dir), "--target-dir", str(target_dir), "--disable-codex"])
 
     assert exit_code == 0
     _assert_shared_instruction_outputs(target_dir)
     assert (target_dir / ".agents" / "skills" / "example-skill" / "SKILL.md").is_file()
     assert (target_dir / ".claude" / "CLAUDE.md").is_file()
     assert not (target_dir / ".github").exists()
-
-
-def test_copilot_agents_use_agent_suffix_and_normalized_tools(tmp_path: Path) -> None:
-    """Copilot agent output uses .agent.md files and normalized tool aliases."""
-    source_dir = _write_agent_source(tmp_path / "agent-source")
-    target_dir = tmp_path / "target"
-
-    distribute(DistributionOptions(source_dir=source_dir, target_dir=target_dir))
-
-    agent_content = (target_dir / ".github" / "agents" / "example-agent.agent.md").read_text(encoding="utf-8")
-    assert "  - read\n" in agent_content
-    assert "  - search\n" in agent_content
-    assert "  - edit\n" in agent_content
-    assert "  - execute\n" in agent_content
-    assert "  - Grep\n" not in agent_content
-    assert "  - Glob\n" not in agent_content
-    assert "# Example Agent\n" in agent_content
 
 
 def test_codex_agent_files_are_valid_toml(tmp_path: Path) -> None:
@@ -143,7 +113,6 @@ def test_claude_only_output_imports_shared_instructions_from_root_agents(tmp_pat
         DistributionOptions(
             source_dir=source_dir,
             target_dir=target_dir,
-            enable_copilot=False,
             enable_codex=False,
             enable_claude_code=True,
         )
@@ -185,7 +154,6 @@ def test_all_hosts_disabled_still_writes_shared_instructions(tmp_path: Path) -> 
         DistributionOptions(
             source_dir=source_dir,
             target_dir=target_dir,
-            enable_copilot=False,
             enable_codex=False,
             enable_claude_code=False,
         )
@@ -202,7 +170,7 @@ def test_conflicting_destination_requires_force(tmp_path: Path) -> None:
     """Different existing destination files fail unless force is enabled."""
     source_dir = _write_agent_source(tmp_path / "agent-source")
     target_dir = tmp_path / "target"
-    destination = target_dir / ".github" / "agents" / "example-agent.agent.md"
+    destination = target_dir / ".codex" / "agents" / "example-agent.toml"
     destination.parent.mkdir(parents=True)
     destination.write_text("different\n", encoding="utf-8")
 
@@ -215,7 +183,7 @@ def test_conflicting_destination_requires_force(tmp_path: Path) -> None:
 
     distribute(DistributionOptions(source_dir=source_dir, target_dir=target_dir, force=True))
     agent_content = destination.read_text(encoding="utf-8")
-    assert "name: example-agent\n" in agent_content
+    assert tomllib.loads(agent_content)["name"] == "example-agent"
     assert "# Example Agent\n" in agent_content
 
 

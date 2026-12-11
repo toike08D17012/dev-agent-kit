@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Final, cast
+from typing import Final
 
 
 class DistributionError(Exception):
@@ -23,7 +23,6 @@ class DistributionOptions:
     Attributes:
         source_dir: Shared source asset directory.
         target_dir: Destination repository root.
-        enable_copilot: Whether to generate GitHub Copilot files.
         enable_codex: Whether to generate Codex files.
         enable_claude_code: Whether to generate Claude Code files.
         force: Whether to overwrite different existing destination files.
@@ -31,7 +30,6 @@ class DistributionOptions:
 
     source_dir: Path
     target_dir: Path
-    enable_copilot: bool = True
     enable_codex: bool = True
     enable_claude_code: bool = True
     force: bool = False
@@ -52,20 +50,9 @@ class _AgentProfile:
     slug: str
     name: str
     description: str
-    tools: tuple[str, ...]
     body: str
 
 
-_COPILOT_TOOL_ALIASES: Final[dict[str, str]] = {
-    "bash": "execute",
-    "edit": "edit",
-    "glob": "search",
-    "grep": "search",
-    "multiedit": "edit",
-    "read": "read",
-    "shell": "execute",
-    "write": "edit",
-}
 _HOST_INSTRUCTION_FILENAMES: Final[frozenset[str]] = frozenset({"AGENTS.md", "CLAUDE.md"})
 
 
@@ -146,14 +133,12 @@ def distribute(options: DistributionOptions) -> DistributionResult:
             )
 
     _distribute_shared_instructions(options.source_dir, options.target_dir, writer)
-    if options.enable_copilot or options.enable_codex or options.enable_claude_code:
+    if options.enable_codex or options.enable_claude_code:
         _distribute_shared_skills(options.source_dir, options.target_dir, writer)
         for profile_path in _iter_agent_source_files(options.source_dir / "agents"):
             destination = options.target_dir / ".agents" / "agents" / profile_path.name
             writer.write_text(destination, _read_required_text(profile_path))
 
-    if options.enable_copilot:
-        _distribute_copilot(options.source_dir, options.target_dir, writer)
     if options.enable_codex:
         _distribute_codex(options.source_dir, options.target_dir, writer)
     if options.enable_claude_code:
@@ -198,15 +183,8 @@ def _copy_language_instruction_files(
 
 
 def _distribute_shared_skills(source_dir: Path, target_dir: Path, writer: _DestinationWriter) -> None:
-    """Generate skill assets shared by GitHub Copilot and Codex."""
+    """Generate shared skill assets."""
     _copy_skill_directories(source_dir / "skills", target_dir / ".agents" / "skills", writer)
-
-
-def _distribute_copilot(source_dir: Path, target_dir: Path, writer: _DestinationWriter) -> None:
-    """Generate GitHub Copilot repository assets."""
-    for profile in _iter_agent_profiles(source_dir / "agents"):
-        destination = target_dir / ".github" / "agents" / f"{profile.slug}.agent.md"
-        writer.write_text(destination, _format_markdown_agent(profile, _normalize_copilot_tools(profile.tools)))
 
 
 def _distribute_codex(source_dir: Path, target_dir: Path, writer: _DestinationWriter) -> None:
@@ -312,7 +290,6 @@ def _read_agent_profile(source_path: Path) -> _AgentProfile:
         slug=source_path.stem,
         name=_metadata_string(metadata, "name", source_path),
         description=_metadata_string(metadata, "description", source_path),
-        tools=_metadata_string_list(metadata, "tools", source_path),
         body=body,
     )
 
@@ -365,44 +342,6 @@ def _metadata_string(metadata: dict[str, str | list[str]], key: str, source_path
     if not isinstance(value, str) or not value:
         raise DistributionError(f"Agent profile requires a string {key!r} field: {source_path}")
     return value
-
-
-def _metadata_string_list(metadata: dict[str, str | list[str]], key: str, source_path: Path) -> tuple[str, ...]:
-    """Read a required string list metadata field."""
-    value = metadata.get(key)
-    if not isinstance(value, list):
-        raise DistributionError(f"Agent profile requires a list {key!r} field: {source_path}")
-    values = cast(list[str], value)
-    return tuple(item for item in values if item)
-
-
-def _normalize_copilot_tools(tools: tuple[str, ...]) -> tuple[str, ...]:
-    """Normalize common source tool names to GitHub Copilot aliases."""
-    normalized_tools: list[str] = []
-    seen_tools: set[str] = set()
-
-    for tool in tools:
-        normalized_tool = _COPILOT_TOOL_ALIASES.get(tool.strip().lower(), tool.strip())
-        dedupe_key = normalized_tool.lower()
-        if dedupe_key in seen_tools:
-            continue
-        seen_tools.add(dedupe_key)
-        normalized_tools.append(normalized_tool)
-
-    return tuple(normalized_tools)
-
-
-def _format_markdown_agent(profile: _AgentProfile, tools: tuple[str, ...]) -> str:
-    """Format a Markdown agent profile with the supplied tools."""
-    frontmatter_lines = [
-        "---",
-        f"name: {profile.name}",
-        f"description: {profile.description}",
-        "tools:",
-        *(f"  - {tool}" for tool in tools),
-        "---",
-    ]
-    return "\n".join(frontmatter_lines) + "\n" + profile.body
 
 
 def _format_codex_agent(profile: _AgentProfile) -> str:

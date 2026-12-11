@@ -7,7 +7,7 @@ description: Manage shared instructions, Skills, and Agents for Coding Agents an
 
 [日本語](README.md) | English
 
-A repository for managing shared instructions, Skills, and Agents for Coding Agents. A CLI distributes the files in `agent-source/` to your repositories so GitHub Copilot, Codex, and Claude Code can use common development policies and workflows.
+A repository for managing shared instructions, Skills, and Agents for Coding Agents. A CLI distributes the files in `agent-source/` to your repositories so Codex and Claude Code can use common development policies and workflows.
 
 ## 1. What this repository manages
 
@@ -29,7 +29,7 @@ uv sync
 uv run dev-agent-kit --target-dir /path/to/repository
 ```
 
-By default, the command generates files for GitHub Copilot, Codex, and Claude Code. If `--target-dir` is omitted, files are distributed to the current directory.
+By default, the command generates files for Codex and Claude Code. If `--target-dir` is omitted, files are distributed to the current directory.
 
 ### Output paths
 
@@ -39,18 +39,17 @@ Paths below are relative to the target repository root.
 | --- | --- |
 | Always generated | `AGENTS.md`, `.agents/instructions/*.md` |
 | Any host enabled | `.agents/skills/`, `.agents/agents/` |
-| GitHub Copilot | `.github/agents/*.agent.md` |
 | Codex | `.codex/agents/*.toml` |
 | Claude Code | `.claude/CLAUDE.md`, `.claude/skills`, `.claude/agents` |
 
-`.claude/CLAUDE.md` references the root `AGENTS.md`. The command does not generate `.github/copilot-instructions.md` or `.github/skills/`.
+`.claude/CLAUDE.md` references the root `AGENTS.md`.
 
 ### Select target tools
 
-Use `--disable-copilot`, `--disable-codex`, or `--disable-claude-code` to disable output for an individual tool. For example, to generate only Codex assets:
+Use `--disable-codex` or `--disable-claude-code` to disable output for an individual tool. For example, to generate only Codex assets:
 
 ```bash
-uv run dev-agent-kit --target-dir /path/to/repository --disable-copilot --disable-claude-code
+uv run dev-agent-kit --target-dir /path/to/repository --disable-claude-code
 ```
 
 `AGENTS.md` and `.agents/instructions/*.md` are generated even when all tools are disabled. To use a different source directory, pass `--source-dir /path/to/agent-source`. The default source is `./agent-source`.
@@ -74,7 +73,7 @@ To update shared policies or workflows, edit the relevant files in `agent-source
 To apply changes to this repository itself, review the differences and run:
 
 ```bash
-uv run dev-agent-kit --target-dir . --disable-copilot --force
+uv run dev-agent-kit --target-dir . --force
 ```
 
 Edits made directly to generated files in a target repository do not update the source. A later run with `--force` can overwrite those edits, so maintain changes you want to keep sharing in the source files.
@@ -121,6 +120,6 @@ The wrappers use tools from PATH. For host execution, install the development de
 | `agent-source/` | Source instructions, Skills, and Agents |
 | `src/dev_agent_kit/` | Distribution CLI and tool-specific output logic |
 | `tests/` | Tests for distribution and other behavior |
-| `.agents/`, `.github/agents/`, `.codex/agents/`, `.claude/` | Distributed assets used in this repository |
+| `.agents/`, `.codex/agents/`, `.claude/` | Distributed assets used in this repository |
 | `scripts/pre-commit/` | Quality-check wrappers |
 | `.devcontainer/`, `docker/` | Development environment for this repository |
