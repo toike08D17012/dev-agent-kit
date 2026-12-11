@@ -132,11 +132,25 @@ def distribute(options: DistributionOptions) -> DistributionResult:
         DistributionConflictError: If a destination file differs and force is disabled.
     """
     writer = _DestinationWriter(force=options.force)
-    shared_skills_enabled = options.enable_copilot or options.enable_codex
+    claude_links = tuple(
+        (options.target_dir / ".claude" / name, Path("..") / ".agents" / name)
+        for name in ("skills", "agents")
+        if options.enable_claude_code and (options.source_dir / name).is_dir()
+    )
+    for link, relative_target in claude_links:
+        if link.is_symlink() and link.readlink() == relative_target:
+            continue
+        if link.exists() or link.is_symlink():
+            raise DistributionConflictError(
+                f"Move {link} aside after reviewing its contents, then rerun to create the shared link."
+            )
 
     _distribute_shared_instructions(options.source_dir, options.target_dir, writer)
-    if shared_skills_enabled:
+    if options.enable_copilot or options.enable_codex or options.enable_claude_code:
         _distribute_shared_skills(options.source_dir, options.target_dir, writer)
+        for profile_path in _iter_agent_source_files(options.source_dir / "agents"):
+            destination = options.target_dir / ".agents" / "agents" / profile_path.name
+            writer.write_text(destination, _read_required_text(profile_path))
 
     if options.enable_copilot:
         _distribute_copilot(options.source_dir, options.target_dir, writer)
@@ -145,7 +159,15 @@ def distribute(options: DistributionOptions) -> DistributionResult:
     if options.enable_claude_code:
         _distribute_claude_code(options.source_dir, options.target_dir, writer)
 
-    return DistributionResult(generated_files=writer.generated_files)
+    for link, relative_target in claude_links:
+        (options.target_dir / ".agents" / link.name).mkdir(parents=True, exist_ok=True)
+        if not link.is_symlink():
+            try:
+                link.symlink_to(relative_target, target_is_directory=True)
+            except OSError as error:
+                raise DistributionError(f"Could not create shared link {link}: {error}") from error
+
+    return DistributionResult(generated_files=writer.generated_files + tuple(link for link, _ in claude_links))
 
 
 def _distribute_shared_instructions(source_dir: Path, target_dir: Path, writer: _DestinationWriter) -> None:
@@ -210,12 +232,6 @@ def _distribute_claude_code(
             shared_instructions_enabled=True,
         ),
     )
-
-    _copy_skill_directories(source_dir / "skills", target_dir / ".claude" / "skills", writer)
-
-    for profile_path in _iter_agent_source_files(source_dir / "agents"):
-        destination = target_dir / ".claude" / "agents" / profile_path.name
-        writer.write_text(destination, _read_required_text(profile_path))
 
 
 def _copy_skill_directories(source_skills_dir: Path, target_skills_dir: Path, writer: _DestinationWriter) -> None:

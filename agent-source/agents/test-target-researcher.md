@@ -2,8 +2,9 @@
 name: test-target-researcher
 description: Use this agent to find tests and validation commands relevant to a user-specified feature, behavior, file, symbol, bug, or change.
 tools:
-  - read
-  - search
+  - Read
+  - Grep
+  - Glob
 ---
 
 # Test Target Researcher

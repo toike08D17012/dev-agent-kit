@@ -38,10 +38,10 @@ Paths below are relative to the target repository root.
 | Target | Output paths |
 | --- | --- |
 | Always generated | `AGENTS.md`, `.agents/instructions/*.md` |
-| GitHub Copilot or Codex enabled | `.agents/skills/` |
+| Any host enabled | `.agents/skills/`, `.agents/agents/` |
 | GitHub Copilot | `.github/agents/*.agent.md` |
 | Codex | `.codex/agents/*.toml` |
-| Claude Code | `.claude/CLAUDE.md`, `.claude/skills/`, `.claude/agents/*.md` |
+| Claude Code | `.claude/CLAUDE.md`, `.claude/skills`, `.claude/agents` |
 
 `.claude/CLAUDE.md` references the root `AGENTS.md`. The command does not generate `.github/copilot-instructions.md` or `.github/skills/`.
 
@@ -65,6 +65,8 @@ uv run dev-agent-kit --target-dir /path/to/repository --force
 
 Files are written one at a time, so an error can leave earlier outputs in place. Files removed from the source and existing files for disabled tools are not automatically deleted.
 
+Claude Code uses relative symlinks from `.claude/agents` and `.claude/skills` to their corresponding directories under `.agents/`. To migrate an existing checkout, review and move any physical directories at those paths aside, then rerun the CLI. Merge any custom files you need into the shared directories. This requires a filesystem and permissions that allow symlink creation.
+
 ## 3. Maintain instructions, Skills, and Agents
 
 To update shared policies or workflows, edit the relevant files in `agent-source/` and redistribute them to target repositories with the CLI. Supporting files such as Skill templates are distributed as well.
@@ -72,7 +74,7 @@ To update shared policies or workflows, edit the relevant files in `agent-source
 To apply changes to this repository itself, review the differences and run:
 
 ```bash
-uv run dev-agent-kit --target-dir . --force
+uv run dev-agent-kit --target-dir . --disable-copilot --force
 ```
 
 Edits made directly to generated files in a target repository do not update the source. A later run with `--force` can overwrite those edits, so maintain changes you want to keep sharing in the source files.
@@ -84,13 +86,12 @@ Edits made directly to generated files in a target repository do not update the 
 | `repository-overview` | Create and update a repository map |
 | `targeted-repository-research` | Investigate a specific feature or change impact within the necessary scope |
 | `implementation-plan` | Document an implementation approach and validation plan |
-| `run-in-docker` | Run project commands through the Docker wrapper |
 | `run-ruff-check` / `run-ruff-format` | Verify lint/formatting or apply authorized automatic changes |
 | `run-mypy` / `run-pytest` | Run type checks and tests through dedicated wrappers |
 
-The distributed instructions encourage reusing existing research, obtaining human approval of an implementation plan for non-trivial code or configuration changes, and validating the scope justified by the change.
+Use `design-alignment` when the conditions in the shared `AGENTS.md` apply. Validate the scope justified by the change.
 
-The `run-*` Skills reference `scripts/pre-commit/` and `docker/run-docker.sh` in the target repository. The CLI does not distribute these scripts or the development environment. Provide the scripts or adapt the Skill procedures to the target project's setup.
+The `run-*` Skills reference `scripts/pre-commit/` in the target repository. The CLI does not distribute these scripts or the development environment. Provide the scripts or adapt the Skill procedures to the target project's setup.
 
 ## 4. Develop and validate this repository
 
@@ -109,7 +110,7 @@ Use the dedicated wrappers in `scripts/pre-commit/`, starting with files or test
 
 Use read-only options for verification. Apply Ruff's `--fix` or a writing formatter only when automatic changes are intended, keeping the target scope focused.
 
-The wrappers use Docker when called from the host and the current environment inside the Dev Container / project container. They do not silently fall back to Python tools installed on the host. Do not wrap the dedicated scripts in another Docker wrapper call.
+The wrappers use tools from PATH. For host execution, install the development dependencies, ShellCheck, and shfmt.
 
 `pytest.sh` treats exit code `5` (no tests collected) as a successful wrapper exit, but no tests were executed in that case.
 

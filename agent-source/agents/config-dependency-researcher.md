@@ -2,8 +2,9 @@
 name: config-dependency-researcher
 description: Use this agent to investigate configuration, dependency, tooling, environment, Docker, CI, or runtime setting details related to a user-specified topic.
 tools:
-  - read
-  - search
+  - Read
+  - Grep
+  - Glob
 ---
 
 # Config Dependency Researcher

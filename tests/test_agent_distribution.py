@@ -5,6 +5,8 @@ from __future__ import annotations
 import tomllib
 from pathlib import Path
 
+import pytest
+
 from dev_agent_kit.cli import main
 from dev_agent_kit.distribution import DistributionConflictError, DistributionError, DistributionOptions, distribute
 
@@ -30,9 +32,12 @@ def test_default_distribution_creates_all_host_layouts(tmp_path: Path) -> None:
     assert (target_dir / ".agents" / "skills" / "example-skill" / "template.md").is_file()
     assert (target_dir / ".codex" / "agents" / "example-agent.toml").is_file()
     assert (target_dir / ".claude" / "CLAUDE.md").is_file()
+    assert (target_dir / ".claude" / "skills").readlink() == Path("../.agents/skills")
+    assert (target_dir / ".claude" / "agents").readlink() == Path("../.agents/agents")
     assert (target_dir / ".claude" / "skills" / "example-skill" / "SKILL.md").is_file()
     assert (target_dir / ".claude" / "agents" / "example-agent.md").is_file()
     assert not (target_dir / "CLAUDE.md").exists()
+    assert distribute(DistributionOptions(source_dir=source_dir, target_dir=target_dir)) == result
 
 
 def test_disable_flags_suppress_exclusive_outputs(tmp_path: Path) -> None:
@@ -146,11 +151,29 @@ def test_claude_only_output_imports_shared_instructions_from_root_agents(tmp_pat
 
     claude_content = (target_dir / ".claude" / "CLAUDE.md").read_text(encoding="utf-8")
     _assert_shared_instruction_outputs(target_dir)
-    assert not (target_dir / ".agents" / "skills").exists()
+    assert (target_dir / ".agents" / "skills").is_dir()
+    assert (target_dir / ".agents" / "agents").is_dir()
+    assert (target_dir / ".claude" / "skills").is_symlink()
+    assert (target_dir / ".claude" / "agents").is_symlink()
     assert not (target_dir / "CLAUDE.md").exists()
     assert "# Shared\n" not in claude_content
     assert "Claude-only rule" in claude_content
     assert "@../AGENTS.md" in claude_content
+
+
+def test_legacy_claude_directory_is_preserved_even_with_force(tmp_path: Path) -> None:
+    """Existing user files survive a request to recreate the shared layout."""
+    source_dir = _write_agent_source(tmp_path / "agent-source")
+    target_dir = tmp_path / "target"
+    legacy = target_dir / ".claude" / "agents" / "custom.md"
+    legacy.parent.mkdir(parents=True)
+    legacy.write_text("Custom agent\n", encoding="utf-8")
+
+    with pytest.raises(DistributionConflictError, match="Move .* aside"):
+        distribute(DistributionOptions(source_dir=source_dir, target_dir=target_dir, force=True))
+
+    assert legacy.read_text(encoding="utf-8") == "Custom agent\n"
+    assert not (target_dir / "AGENTS.md").exists()
 
 
 def test_all_hosts_disabled_still_writes_shared_instructions(tmp_path: Path) -> None:

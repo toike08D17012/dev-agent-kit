@@ -38,7 +38,7 @@ uv run dev-agent-kit --target-dir /path/to/repository
 | 対象 | 出力先 |
 | --- | --- |
 | 常に生成 | `AGENTS.md`、`.agents/instructions/*.md` |
-| GitHub Copilot または Codex が有効 | `.agents/skills/` |
+| いずれかのツールが有効 | `.agents/skills/`, `.agents/agents/` |
 | GitHub Copilot | `.github/agents/*.agent.md` |
 | Codex | `.codex/agents/*.toml` |
 | Claude Code | `.claude/CLAUDE.md`、`.claude/skills/`、`.claude/agents/*.md` |
@@ -65,6 +65,8 @@ uv run dev-agent-kit --target-dir /path/to/repository --force
 
 配布はファイル単位で進むため、途中でエラーになった場合も、それ以前に出力されたファイルは残ります。配布元から削除したファイルや、無効にしたツールの既存ファイルは自動削除されません。
 
+Claude Code は `.claude/agents` と `.claude/skills` から `.agents/` 配下の対応するディレクトリへの相対シンボリックリンクを使います。既存リポジトリでは、同じ場所に実ディレクトリがあれば内容を確認して退避し、CLI を再実行してください。維持する独自ファイルは共有ディレクトリに統合してください。実行環境にはリンク作成に対応したファイルシステムと権限が必要です。
+
 ## 3. 指示・Skills・Agents を更新する
 
 共通の指示や作業手順を変更する際は、`agent-source/` 内の該当ファイルを編集し、CLI で対象リポジトリへ再配布します。Skills に付属するテンプレートなども配布されます。
@@ -72,7 +74,7 @@ uv run dev-agent-kit --target-dir /path/to/repository --force
 このリポジトリ自身に反映する場合は、差分を確認したうえで次を実行します。
 
 ```bash
-uv run dev-agent-kit --target-dir . --force
+uv run dev-agent-kit --target-dir . --disable-copilot --force
 ```
 
 配布先で生成ファイルを直接編集した場合、その変更は配布元には反映されません。次回の `--force` による上書き対象になるため、継続して共有したい変更は配布元で管理してください。
@@ -84,13 +86,12 @@ uv run dev-agent-kit --target-dir . --force
 | `repository-overview` | リポジトリ全体の地図を作成・更新する |
 | `targeted-repository-research` | 特定機能や変更影響を必要な範囲で調査する |
 | `implementation-plan` | 実装方針と検証計画を文書化する |
-| `run-in-docker` | Docker ラッパー経由でプロジェクトコマンドを実行する |
 | `run-ruff-check` / `run-ruff-format` | lint・整形の確認、または許可された自動修正を行う |
 | `run-mypy` / `run-pytest` | 専用ラッパー経由で型チェック・テストを実行する |
 
-配布する指示は、既存の調査結果を再利用し、非自明なコード・設定変更では実装計画を人間が承認してから進め、変更に必要な範囲を検証する運用を想定しています。
+既存の調査結果を再利用し、共有の `AGENTS.md` が定める条件に該当する場合に `design-alignment` を使います。変更に応じた範囲を検証してください。
 
-`run-*` Skills は、配布先の `scripts/pre-commit/` や `docker/run-docker.sh` を参照します。CLI はこれらのスクリプトや開発環境を配布しないため、利用先の構成に合わせてスクリプトを用意するか、Skills の手順を調整してください。
+`run-*` Skills は、配布先の `scripts/pre-commit/` を参照します。CLI はこれらのスクリプトや開発環境を配布しないため、利用先の構成に合わせてスクリプトを用意するか、Skills の手順を調整してください。
 
 ## 4. このリポジトリの開発・検証
 
@@ -109,7 +110,7 @@ uv run dev-agent-kit --target-dir . --force
 
 確認のみの場合は読み取り専用のオプションを使います。自動修正が必要な場合に限り、対象を絞って Ruff の `--fix` や書き込みを伴うフォーマットを実行してください。
 
-ラッパーはホストでは Docker 経由、Dev Container / プロジェクトコンテナ内ではその環境で実行します。ホストの Python ツールへの暗黙のフォールバックは行いません。専用ラッパーをさらに Docker ラッパーで包む必要はありません。
+ラッパーは現在の環境の PATH にあるツールを使います。ホストで実行する場合は、開発依存関係、ShellCheck、shfmt を用意してください。
 
 `pytest.sh` は終了コード `5`（テスト未収集）を成功として扱いますが、その場合はテストが実行されていません。
 
