@@ -6,6 +6,7 @@
     ],
     "initializeCommand": "bash .devcontainer/init-gpu.sh",
     "service": "app",
+    "securityOpt": ["seccomp=unconfined"],
     "workspaceFolder": "/home/kujira/workspace/dev-agent-kit",
     "shutdownAction": "stopCompose",
     "remoteUser": "kujira",
